@@ -1,0 +1,33 @@
+######################################################################
+# Q4 Design Document
+#
+# The `coinExchangeScript` enforces two redemption paths. In the first path
+# (selected by OP_IF), the recipient must reveal a preimage x such that
+# HASH160(x) equals the committed hash_of_secret, and must provide a valid
+# signature with the recipient public key. In the second path (OP_ELSE), both
+# the sender and the recipient must cooperatively authorize the spend: the
+# script first checks a signature with the sender key (OP_CHECKSIGVERIFY), then
+# requires a 1-of-2 multisig step via OP_CHECKMULTISIG. The ScriptSigs are
+# constructed accordingly: the redeeming recipient supplies
+# [sig_recipient, secret, OP_TRUE], while the refund path supplies two
+# signatures and a leading falsey element to account for the CHECKMULTISIG bug.
+#
+# In the atomic swap protocol, this script is the locking script for the swap
+# UTXOs on each chain. Alice locks BTC to Bob using the hash of her secret, and
+# Bob locks BCY to Alice using the same hash. If Alice redeems Bob's UTXO, the
+# revealed x lets Bob redeem Alice's UTXO symmetrically. If x is never revealed,
+# each party can reclaim funds via their refund transactions that were
+# pre-signed by the counterparty and become valid after the agreed locktimes.
+# Our parameters in Q4.py expose broadcast_transactions to verify behavior
+# without broadcasting.
+#
+# For the Alice-to-Bob case: Alice can always get her money back if Bob does not
+# redeem, because Alice holds Bob's signature for her refund transaction, which
+# becomes valid after the locktime and satisfies the OP_ELSE branch requiring
+# sender authorization followed by multisig validation. A simple 1-of-2 multisig
+# cannot enforce the hashlock preimage disclosure; it would permit spends
+# without revealing x, breaking atomicity and removing the on-chain coupling
+# that lets the second party complete the swap after x is revealed.
+######################################################################
+
+
